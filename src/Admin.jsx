@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Alert, Button, Col, Form, Nav, Row, Table } from 'react-bootstrap';
 import { api } from './api';
 import { money } from './logic';
+import { Consultas } from './Contacto';
 
 const EMPTY_PRODUCT = { code: '', name: '', category: 'Accesorios', description: '', residentialPrice: '', commercialPrice: '', stock: '', icon: '' };
 const EMPTY_USER = { nombre: '', correo: '', password: '', rol: 'CLIENTE' };
@@ -10,7 +11,8 @@ export default function Admin({ products, refreshProducts }) {
   const [tab, setTab] = useState('productos');
   return <><h2>Administración</h2><Nav variant="tabs" className="mb-4" activeKey={tab} onSelect={setTab}>
     <Nav.Item><Nav.Link eventKey="productos">Productos</Nav.Link></Nav.Item><Nav.Item><Nav.Link eventKey="usuarios">Usuarios</Nav.Link></Nav.Item>
-  </Nav>{tab === 'productos' ? <Productos products={products} refreshProducts={refreshProducts} /> : <Usuarios />}</>;
+    <Nav.Item><Nav.Link eventKey="consultas">Consultas</Nav.Link></Nav.Item>
+  </Nav>{tab === 'productos' ? <Productos products={products} refreshProducts={refreshProducts} /> : tab === 'usuarios' ? <Usuarios /> : <Consultas />}</>;
 }
 
 function Productos({ products, refreshProducts }) {

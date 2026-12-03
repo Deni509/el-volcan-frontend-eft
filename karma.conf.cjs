@@ -1,1 +1,25 @@
-module.exports=function(config){config.set({frameworks:['jasmine'],files:['tests/logic.spec.js'],preprocessors:{'tests/logic.spec.js':['webpack','coverage']},webpack:{mode:'development',devtool:'inline-source-map',module:{rules:[{test:/\.jsx?$/,exclude:/node_modules/,use:{loader:'babel-loader',options:{presets:['@babel/preset-env','@babel/preset-react']}}}]}},reporters:['progress','coverage'],coverageReporter:{dir:'coverage',reporters:[{type:'html'},{type:'text-summary'},{type:'lcovonly'}]},browsers:['ChromeHeadless'],singleRun:true,client:{clearContext:false}})};
+module.exports = function(config) {
+  config.set({
+    frameworks: ['jasmine'],
+    files: ['tests/*.spec.js'],
+    preprocessors: {'tests/*.spec.js': ['webpack']},
+    webpack: {
+      mode: 'development',
+      resolve: {extensions: ['.js', '.jsx']},
+      devtool: 'inline-source-map',
+      module: {rules: [{
+        test: /\.jsx?$/,
+        exclude: /node_modules/,
+        use: {loader: 'babel-loader', options: {
+          presets: ['@babel/preset-env', '@babel/preset-react'],
+          plugins: [['babel-plugin-istanbul', {include: ['src/logic.js', 'src/ProductCard.jsx', 'src/Checkout.jsx', 'src/StoreInformation.jsx']}]],
+        }},
+      }]},
+    },
+    reporters: ['progress', 'coverage'],
+    coverageReporter: {dir: 'coverage', reporters: [{type:'html'},{type:'text-summary'},{type:'lcovonly'}]},
+    browsers: ['ChromeHeadless'],
+    singleRun: true,
+    client: {clearContext: false},
+  });
+};

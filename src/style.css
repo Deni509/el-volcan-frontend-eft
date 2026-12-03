@@ -30,3 +30,6 @@ td.tracking-code{min-width:190px;max-width:280px}
 .navbar .nav-link{padding-block:.65rem}
 @media(max-width:767px){.auth-layout{grid-template-columns:1fr;gap:1rem;padding-top:0}.auth-intro{padding-top:0}.navbar-brand{font-size:1rem}.container{padding-inline:1.1rem}h1{font-size:1.9rem}.table{font-size:.9rem}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+
+.marca-volcan { width: 38px; height: 38px; object-fit: contain; }
+.recorrido { display: block; max-width: 800px; background: #161d25; }

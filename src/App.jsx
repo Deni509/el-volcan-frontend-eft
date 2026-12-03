@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Badge, Button, Col, Container, Form, Modal, Nav, Navbar, Row, Spinner, Table } from 'react-bootstrap';
 import { ProductCard } from './ProductCard';
 import { addItem, cartCount, cartTotal, filterProducts, money, removeItem, setQty } from './logic';
@@ -6,6 +6,9 @@ import { api } from './api';
 import { Acceso, SessionProvider, useSession } from './Auth';
 import Encomiendas from './Encomiendas';
 import Admin from './Admin';
+import { Contacto } from './Contacto';
+import { Checkout } from './Checkout';
+import { AboutStore, StoreGuides } from './StoreInformation';
 
 export default function App() { return <SessionProvider><AuthenticatedApp /></SessionProvider>; }
 function AuthenticatedApp() {
@@ -21,7 +24,6 @@ function Store() {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
   const [productDetail, setProductDetail] = useState(null);
-  const [address, setAddress] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -29,39 +31,47 @@ function Store() {
   const seller = user?.rol === 'VENDEDOR';
   const sellerDenied = seller && !['catalogo', 'pedidos'].includes(page);
   const categories = [...new Set(products.map(p => p.category))];
-  const navigate = value => { location.hash = value; setPage(value); setError(''); setMessage(''); };
+  const programmed = useRef(null);
+  const navigate = value => {
+    if (location.hash !== '#' + value) { programmed.current = value; location.hash = value; }
+    setPage(value); setError(''); setMessage('');
+  };
   const refreshProducts = () => api('/productos').then(setProducts);
   useEffect(() => {
     let alive = true;
     api('/productos').then(data => { if (alive) setProducts(data); }).catch(e => { if (alive) setError(e.message); }).finally(() => { if (alive) setLoading(false); });
-    const onHash = () => { setPage(location.hash.slice(1) || 'catalogo'); setMessage(''); setError(''); };
+    const onHash = () => {
+      const next = location.hash.slice(1) || 'catalogo';
+      setPage(next);
+      if (programmed.current !== next) { setMessage(''); setError(''); }
+      programmed.current = null;
+    };
     window.addEventListener('hashchange', onHash);
     // No usa los pedidos compartidos de la version anterior: no tienen propietario verificable.
     return () => { alive = false; window.removeEventListener('hashchange', onHash); };
   }, []);
-  async function checkout(e) {
-    e.preventDefault(); setBusy(true); setError('');
+  async function checkout(address) { setBusy(true); setError('');
     try {
       const order = await api('/pedidos', { method: 'POST', body: { direccion: address, items: cart } });
-      setCart([]); await refreshProducts(); navigate('pedidos'); setMessage('Pedido registrado correctamente. Número: ' + order.id);
+      setCart([]); navigate('pedidos'); refreshProducts().catch(() => {}); setMessage('Pedido registrado correctamente. Número: ' + order.id);
     } catch (e) { setError(e.message); await refreshProducts().catch(() => {}); } finally { setBusy(false); }
   }
   async function closeSession() { try { await logout(); location.hash = 'catalogo'; } catch (e) { setError(e.message); } }
-  const links = seller ? [['catalogo', 'Productos'], ['pedidos', 'Pedidos']] : [['catalogo', 'Catálogo'], ['carrito', `Carrito (${cartCount(cart)})`], ['encomiendas', 'Encomiendas'], ['contacto', 'Contacto']];
+  const links = seller ? [['catalogo', 'Productos'], ['pedidos', 'Pedidos']] : [['catalogo', 'Catálogo'], ['carrito', `Carrito (${cartCount(cart)})`], ['encomiendas', 'Encomiendas'], ['nosotros', 'Nosotros'], ['guias', 'Guías'], ['contacto', 'Contacto']];
   if (user && !seller) links.splice(2, 0, ['pedidos', admin ? 'Pedidos' : 'Mis pedidos']);
   if (admin) links.push(['admin', 'Administración']);
   const privatePage = ['pedidos', 'perfil', 'admin'].includes(page);
 
   return <>
-    <Navbar bg="dark" data-bs-theme="dark" expand="lg" className="mb-4"><Container>
-      <Navbar.Brand href="#catalogo">Distribuidora El Volcán</Navbar.Brand>
+    <Navbar as="nav" aria-label="Navegación principal" bg="dark" data-bs-theme="dark" expand="lg" className="mb-4"><Container>
+      <Navbar.Brand href="#catalogo"><img className="marca-volcan" src="/assets/images/logo-el-volcan.png" alt="" /> El Volcán</Navbar.Brand>
       <Navbar.Toggle aria-controls="nav" /><Navbar.Collapse id="nav"><Nav className="ms-auto align-items-lg-center">
         {links.map(([id, label]) => <Nav.Link key={id} href={'#' + id} active={page === id}>{label}</Nav.Link>)}
         {user ? <>{!seller && <Nav.Link href="#perfil" active={page === 'perfil'}>{user.nombre}</Nav.Link>}<Button size="sm" variant="outline-light" className="ms-lg-2" onClick={closeSession}>Cerrar sesión</Button></>
           : <Nav.Link href="#acceso" active={page === 'acceso'}>Iniciar sesión</Nav.Link>}
       </Nav></Navbar.Collapse>
     </Container></Navbar>
-    <Container className="pb-5"><header className="mb-4"><h1>Distribuidora Gas El Volcán</h1><p className="text-secondary">Catálogo y pedidos de gas y accesorios.</p></header>
+    <Container as="main" id="contenido" className="pb-5"><header className="mb-4"><h1>Distribuidora Gas El Volcán</h1><p className="text-secondary">Catálogo y pedidos de gas y accesorios.</p></header>
       {error && <Alert variant="danger" role="alert" dismissible onClose={() => setError('')}>{error}</Alert>}
       {message && <Alert variant="success" role="status">{message}</Alert>}
       {sessionLoading ? <p role="status"><Spinner size="sm" className="me-2" />Cargando tu sesión…</p>
@@ -81,17 +91,19 @@ function Store() {
           {page === 'carrito' && <><h2>Carrito de compras</h2>{!cart.length ? <p>Tu carrito está vacío. <a href="#catalogo">Explorar el catálogo</a></p> : <>
             <Table responsive striped><thead><tr><th>Producto</th><th>Precio</th><th>Cantidad</th><th>Subtotal</th><th>Acción</th></tr></thead><tbody>{cart.map(i => { const p = products.find(p => p.code === i.code); return p && <tr key={i.code}><td>{p.name}</td><td>{money(p.residentialPrice)}</td><td><Form.Control className="quantity-input" aria-label={'Cantidad de ' + p.name} type="number" min="1" max={Math.min(p.stock, 500)} value={i.qty} onChange={e => setCart(old => setQty(old, i.code, e.target.value, p.stock))} /></td><td>{money(i.qty * p.residentialPrice)}</td><td><Button variant="outline-danger" size="sm" onClick={() => setCart(old => removeItem(old, i.code))}>Quitar</Button></td></tr>; })}</tbody></Table>
             <h3>Total: {money(cartTotal(cart, products))}</h3>
-            {user ? <Form onSubmit={checkout} className="checkout-form mt-4"><h3>Finalizar pedido</h3><p>A nombre de {user.nombre} · {user.correo}</p><Form.Group controlId="pedido-direccion" className="mb-3"><Form.Label>Dirección de entrega</Form.Label><Form.Control required maxLength={255} value={address} onChange={e => setAddress(e.target.value)} autoComplete="street-address" /></Form.Group><Button type="submit" disabled={busy}>{busy ? 'Registrando pedido…' : 'Confirmar pedido'}</Button></Form>
+            {user ? <Checkout user={user} busy={busy} onSubmit={checkout} />
               : <><p className="mt-4">Inicia sesión para confirmar tu pedido.</p><Acceso onDone={() => navigate('carrito')} /></>}
           </>}</>}
           {page === 'pedidos' && <Pedidos />}
           {page === 'admin' && admin && <Admin products={products} refreshProducts={refreshProducts} />}
           {page === 'encomiendas' && <Encomiendas />}
-          {page === 'contacto' && <><h2>Contacto y cobertura</h2><p>Distribuidora Gas El Volcán.</p><p>Áreas de reparto de referencia: Chillán, Chillán Viejo y comunas cercanas.</p></>}
-          {!['acceso', 'perfil', 'catalogo', 'carrito', 'pedidos', 'admin', 'encomiendas', 'contacto'].includes(page) && <p>Esta sección no existe. <a href="#catalogo">Volver al catálogo</a></p>}
+          {page === 'nosotros' && <AboutStore />}
+          {(page === 'guias' || page.startsWith('guias/')) && <StoreGuides slug={page.split('/')[1]} />}
+          {page === 'contacto' && <Contacto />}
+          {!['acceso', 'perfil', 'catalogo', 'carrito', 'pedidos', 'admin', 'encomiendas', 'contacto', 'nosotros', 'guias'].includes(page) && !page.startsWith('guias/') && <p>Esta sección no existe. <a href="#catalogo">Volver al catálogo</a></p>}
         </>}
       <Modal show={!!productDetail} onHide={() => setProductDetail(null)}><Modal.Header closeButton><Modal.Title>{productDetail?.name}</Modal.Title></Modal.Header><Modal.Body>{productDetail && <><p>{productDetail.description}</p><p>Código {productDetail.code} · Stock {productDetail.stock}</p><p>{money(productDetail.residentialPrice)}</p></>}</Modal.Body></Modal>
-    </Container><footer className="bg-dark text-white text-center py-3">Distribuidora Gas El Volcán</footer>
+    </Container><footer className="bg-dark text-white text-center py-3">Distribuidora Gas El Volcán · <a className="link-light" href={seller ? "#pedidos" : "#contacto"}>{seller ? "Pedidos" : "Contacto y cobertura"}</a></footer>
   </>;
 }
 
