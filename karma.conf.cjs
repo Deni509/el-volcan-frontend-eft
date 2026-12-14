@@ -1,7 +1,15 @@
 module.exports = function(config) {
   config.set({
     frameworks: ['jasmine'],
-    files: ['tests/*.spec.js'],
+    files: [
+      {pattern: 'public/assets/**/*', included: false, served: true, watched: false},
+      {pattern: 'public/recorrido-el-volcan.webm', included: false, served: true, watched: false},
+      'tests/*.spec.js',
+    ],
+    proxies: {
+      '/assets/': '/base/public/assets/',
+      '/recorrido-el-volcan.webm': '/base/public/recorrido-el-volcan.webm',
+    },
     preprocessors: {'tests/*.spec.js': ['webpack']},
     webpack: {
       mode: 'development',
